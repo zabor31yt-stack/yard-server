@@ -12,7 +12,7 @@ permissions:
 jobs:
   mac:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26 # Apple chip, builds for Intel: Intel runners are often never assigned
+    runs-on: macos-15 # Apple chip, macos-26 had no free machines, builds for Intel: Intel runners are often never assigned
     timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
