@@ -1,0 +1,254 @@
+diff --git a/Source/Common/AnimationInfo.cpp b/Source/Common/AnimationInfo.cpp
+index 7a3eb5b..a0eaf48 100644
+--- a/Source/Common/AnimationInfo.cpp
++++ b/Source/Common/AnimationInfo.cpp
+@@ -7,6 +7,43 @@
+ #include "FileSystem.h"
+ #include "ResourceDefaults.h"
+ 
++#if defined(__APPLE__)
++// Floating-point std::from_chars needs macOS 26 at run time, the game must run on macOS 15
++#include <cerrno>
++#include <cstdlib>
++#include <string>
++namespace mac_compat
++{
++    struct FloatResult
++    {
++        const char* ptr {};
++        std::errc ec {};
++    };
++    template<typename T>
++    static auto from_chars(const char* begin, const char* end, T& value) -> FloatResult
++    {
++        const std::string text(begin, end);
++        if (text.empty() || text[0] == '+' || text[0] == ' ' || (text[0] >= 9 && text[0] <= 13)) {
++            return {begin, std::errc::invalid_argument};
++        }
++        char* stop = nullptr;
++        errno = 0;
++        const double parsed = std::strtod(text.c_str(), &stop);
++        if (stop == text.c_str()) {
++            return {begin, std::errc::invalid_argument};
++        }
++        if (errno == ERANGE) {
++            return {begin + (stop - text.c_str()), std::errc::result_out_of_range};
++        }
++        value = static_cast<T>(parsed);
++        return {begin + (stop - text.c_str()), std::errc {}};
++    }
++}
++#define FLOAT_FROM_CHARS mac_compat::from_chars
++#else
++#define FLOAT_FROM_CHARS std::from_chars
++#endif
++
+ FO_BEGIN_NAMESPACE
+ 
+ static auto GetRequiredSpriteInfoValue(const map<string_view, string_view>& values, string_view file_name, string_view section_name, string_view key) -> string_view
+@@ -314,7 +351,7 @@ auto ReadModelAnimationInfo(const FileSystem& resources, hash_resolver& hashes)
+                 float32_t value {};
+                 auto token_begin {make_nptr(token.data())};
+                 ptr<const char> token_end {token_begin.offset(token.size())};
+-                auto parse_result {std::from_chars(token_begin.get(), token_end.get(), value)};
++                auto parse_result {FLOAT_FROM_CHARS(token_begin.get(), token_end.get(), value)};
+                 FO_VERIFY_AND_THROW(parse_result.ec == std::errc {} && parse_result.ptr == token_end.get() && std::isfinite(value), "Model animation info scalar contains invalid text", MODEL_ANIMATION_INFO_FILE_NAME, section_name, key, token);
+                 values.emplace_back(value);
+             }
+diff --git a/Source/Common/PropertiesSerializer.cpp b/Source/Common/PropertiesSerializer.cpp
+index 4439e49..b1b2274 100644
+--- a/Source/Common/PropertiesSerializer.cpp
++++ b/Source/Common/PropertiesSerializer.cpp
+@@ -5,6 +5,43 @@
+ 
+ #include "EntityProtos.h"
+ 
++#if defined(__APPLE__)
++// Floating-point std::from_chars needs macOS 26 at run time, the game must run on macOS 15
++#include <cerrno>
++#include <cstdlib>
++#include <string>
++namespace mac_compat
++{
++    struct FloatResult
++    {
++        const char* ptr {};
++        std::errc ec {};
++    };
++    template<typename T>
++    static auto from_chars(const char* begin, const char* end, T& value) -> FloatResult
++    {
++        const std::string text(begin, end);
++        if (text.empty() || text[0] == '+' || text[0] == ' ' || (text[0] >= 9 && text[0] <= 13)) {
++            return {begin, std::errc::invalid_argument};
++        }
++        char* stop = nullptr;
++        errno = 0;
++        const double parsed = std::strtod(text.c_str(), &stop);
++        if (stop == text.c_str()) {
++            return {begin, std::errc::invalid_argument};
++        }
++        if (errno == ERANGE) {
++            return {begin + (stop - text.c_str()), std::errc::result_out_of_range};
++        }
++        value = static_cast<T>(parsed);
++        return {begin + (stop - text.c_str()), std::errc {}};
++    }
++}
++#define FLOAT_FROM_CHARS mac_compat::from_chars
++#else
++#define FLOAT_FROM_CHARS std::from_chars
++#endif
++
+ FO_BEGIN_NAMESPACE
+ 
+ static auto RawBytesEqual(span<const uint8_t> lhs, span<const uint8_t> rhs) -> bool;
+@@ -680,7 +717,7 @@ static auto ParseStrictFloatText(string_view text) -> float64_t
+     }
+ 
+     float64_t parsed_value {0.0};
+-    auto parse_result {std::from_chars(ptr, end_ptr, parsed_value)};
++    auto parse_result {FLOAT_FROM_CHARS(ptr, end_ptr, parsed_value)};
+ 
+     if (parse_result.ec != std::errc() || parse_result.ptr != end_ptr) {
+         throw PropertySerializationException("Invalid numeric value", text);
+diff --git a/Source/Common/SpriteGeometry.cpp b/Source/Common/SpriteGeometry.cpp
+index 3dd4eac..368f22c 100644
+--- a/Source/Common/SpriteGeometry.cpp
++++ b/Source/Common/SpriteGeometry.cpp
+@@ -7,6 +7,43 @@
+ #include "FileSystem.h"
+ #include "Geometry.h"
+ 
++#if defined(__APPLE__)
++// Floating-point std::from_chars needs macOS 26 at run time, the game must run on macOS 15
++#include <cerrno>
++#include <cstdlib>
++#include <string>
++namespace mac_compat
++{
++    struct FloatResult
++    {
++        const char* ptr {};
++        std::errc ec {};
++    };
++    template<typename T>
++    static auto from_chars(const char* begin, const char* end, T& value) -> FloatResult
++    {
++        const std::string text(begin, end);
++        if (text.empty() || text[0] == '+' || text[0] == ' ' || (text[0] >= 9 && text[0] <= 13)) {
++            return {begin, std::errc::invalid_argument};
++        }
++        char* stop = nullptr;
++        errno = 0;
++        const double parsed = std::strtod(text.c_str(), &stop);
++        if (stop == text.c_str()) {
++            return {begin, std::errc::invalid_argument};
++        }
++        if (errno == ERANGE) {
++            return {begin + (stop - text.c_str()), std::errc::result_out_of_range};
++        }
++        value = static_cast<T>(parsed);
++        return {begin + (stop - text.c_str()), std::errc {}};
++    }
++}
++#define FLOAT_FROM_CHARS mac_compat::from_chars
++#else
++#define FLOAT_FROM_CHARS std::from_chars
++#endif
++
+ FO_BEGIN_NAMESPACE
+ 
+ // Keeps the part of the polygon where c + nx * x + ny * y >= 0
+@@ -707,7 +744,7 @@ static auto ParseGeometryFloats(const map<string_view, string_view>& values, str
+         float32_t value {};
+         auto token_begin {make_nptr(token.data())};
+         ptr<const char> token_end {token_begin.offset(token.size())};
+-        auto parse_result {std::from_chars(token_begin.get(), token_end.get(), value)};
++        auto parse_result {FLOAT_FROM_CHARS(token_begin.get(), token_end.get(), value)};
+         FO_VERIFY_AND_THROW(parse_result.ec == std::errc {} && parse_result.ptr == token_end.get() && std::isfinite(value), "Sprite geometry number contains invalid text", file_name, section_name, key, token);
+         result.emplace_back(value);
+     }
+diff --git a/Source/Essentials/StringUtils.cpp b/Source/Essentials/StringUtils.cpp
+index 1d0550f..a170398 100644
+--- a/Source/Essentials/StringUtils.cpp
++++ b/Source/Essentials/StringUtils.cpp
+@@ -13,6 +13,43 @@
+ #endif
+ #include "WinApiUndef.inc"
+ 
++#if defined(__APPLE__)
++// Floating-point std::from_chars needs macOS 26 at run time, the game must run on macOS 15
++#include <cerrno>
++#include <cstdlib>
++#include <string>
++namespace mac_compat
++{
++    struct FloatResult
++    {
++        const char* ptr {};
++        std::errc ec {};
++    };
++    template<typename T>
++    static auto from_chars(const char* begin, const char* end, T& value) -> FloatResult
++    {
++        const std::string text(begin, end);
++        if (text.empty() || text[0] == '+' || text[0] == ' ' || (text[0] >= 9 && text[0] <= 13)) {
++            return {begin, std::errc::invalid_argument};
++        }
++        char* stop = nullptr;
++        errno = 0;
++        const double parsed = std::strtod(text.c_str(), &stop);
++        if (stop == text.c_str()) {
++            return {begin, std::errc::invalid_argument};
++        }
++        if (errno == ERANGE) {
++            return {begin + (stop - text.c_str()), std::errc::result_out_of_range};
++        }
++        value = static_cast<T>(parsed);
++        return {begin + (stop - text.c_str()), std::errc {}};
++    }
++}
++#define FLOAT_FROM_CHARS mac_compat::from_chars
++#else
++#define FLOAT_FROM_CHARS std::from_chars
++#endif
++
+ FO_BEGIN_NAMESPACE
+ 
+ struct str_global_data
+@@ -766,7 +803,7 @@ static auto convert_to_number(string_view sv, T& value) noexcept -> bool
+ 
+             auto parse_begin {make_nptr(parse_sv.data())};
+             ptr<const char> parse_end {parse_begin.offset(parse_sv.size())};
+-            auto result {std::from_chars(parse_begin.get(), parse_end.get(), value)};
++            auto result {FLOAT_FROM_CHARS(parse_begin.get(), parse_end.get(), value)};
+             return result.ec == std::errc() && parse_end == result.ptr && std::isfinite(value);
+         }
+     }
+diff --git a/Source/Server/NetworkServer-Asio.cpp b/Source/Server/NetworkServer-Asio.cpp
+index cb05fed..4a41f76 100644
+--- a/Source/Server/NetworkServer-Asio.cpp
++++ b/Source/Server/NetworkServer-Asio.cpp
+@@ -232,7 +232,7 @@ void NetworkServerConnection_Asio::DisconnectImpl()
+ 
+ NetworkServer_Asio::NetworkServer_Asio(ptr<ServerNetworkSettings> settings, NewConnectionCallback callback) :
+     _settings {settings},
+-    _acceptor(_context, asio::ip::tcp::endpoint(asio::ip::tcp::v6(), numeric_cast<uint16_t>(settings->Network.ServerPort))),
++    _acceptor(_context, asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), numeric_cast<uint16_t>(settings->Network.ServerPort))),
+     _connectionCallback {std::move(callback)}
+ {
+     AcceptNext();
+diff --git a/Source/Server/NetworkServer-WebSockets.cpp b/Source/Server/NetworkServer-WebSockets.cpp
+index 91dcc8c..e97ae2f 100644
+--- a/Source/Server/NetworkServer-WebSockets.cpp
++++ b/Source/Server/NetworkServer-WebSockets.cpp
+@@ -328,7 +328,7 @@ NetworkServer_WebSockets<Secured>::NetworkServer_WebSockets(ptr<ServerNetworkSet
+ #endif
+ 
+     websocketpp::lib::error_code listen_error {};
+-    _server.listen(asio::ip::tcp::v6(), numeric_cast<uint16_t>(settings->Network.WebSocketPort), listen_error);
++    _server.listen(asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), numeric_cast<uint16_t>(settings->Network.WebSocketPort)), listen_error);
+ 
+     if (listen_error) {
+         throw NetworkServerException("Can't listen for WebSocket connections", settings->Network.WebSocketPort, GetAsioErrorText(listen_error));
