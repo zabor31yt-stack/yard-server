@@ -12,7 +12,7 @@ permissions:
 jobs:
   mac:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26-intel
+    runs-on: macos-26 # Apple chip, builds for Intel: Intel runners are often never assigned
     timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -24,10 +24,10 @@ jobs:
           if git ls-files | grep -i -E '\.(frm|fr[0-9]|png|webp|jpe?g|gif|acm|ogg|wav|dat|fomap|key|pem)$'; then exit 1; fi
       - run: |
           git -C Engine apply ../patches/engine-local-demo.patch
-          cmake -S . -B Build/mac -G "Ninja Multi-Config" -DFO_BUILD_CLIENT=OFF -DFO_BUILD_SERVER=ON -DFO_BUILD_BAKER=OFF -DFO_UNIT_TESTS=OFF
+          cmake -S . -B Build/mac -G "Ninja Multi-Config" -DCMAKE_OSX_ARCHITECTURES=x86_64 -DFO_BUILD_CLIENT=OFF -DFO_BUILD_SERVER=ON -DFO_BUILD_BAKER=OFF -DFO_UNIT_TESTS=OFF
           cmake --build Build/mac --config Release --target FOMM_ServerHeadless --parallel 4
-          clang++ -std=c++17 -O2 web/page-server.cpp -o Build/mac/page-server
+          clang++ -arch x86_64 -std=c++17 -O2 web/page-server.cpp -o Build/mac/page-server
           mkdir out && cp Build/mac/Binaries/Server-*/FOMM_ServerHeadless Build/mac/page-server out/
-          file out/*
+          file out/*; [ "$(for f in out/*; do lipo -archs "$f"; done | sort -u | xargs)" = x86_64 ]
       - uses: actions/upload-artifact@v4
         with: {name: mac-server, path: out, retention-days: 90}
